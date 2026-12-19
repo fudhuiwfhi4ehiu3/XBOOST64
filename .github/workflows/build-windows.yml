@@ -1,0 +1,63 @@
+name: Build XBOOST64 (x86 + x64)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Show SDK
+        run: dotnet --info
+
+      - name: Restore
+        run: dotnet restore .\XBoost64\XBoost64.csproj
+
+      - name: Publish x86 (32-bit)
+        run: dotnet publish .\XBoost64\XBoost64.csproj -c Release -r win-x86 --self-contained true -p:PublishSingleFile=true -p:UseAppHost=true -o .\publish-x86
+
+      - name: Verify x86 executable exists
+        shell: pwsh
+        run: |
+          $file = Resolve-Path .\publish-x86\XBOOST-64.exe
+          if (-not (Test-Path $file)) { throw 'x86 EXE was not created.' }
+          Write-Host "Created: $file"
+
+      - name: Publish x64 (64-bit)
+        run: dotnet publish .\XBoost64\XBoost64.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:UseAppHost=true -o .\publish-x64
+
+      - name: Verify x64 executable exists
+        shell: pwsh
+        run: |
+          $file = Resolve-Path .\publish-x64\XBOOST-64.exe
+          if (-not (Test-Path $file)) { throw 'x64 EXE was not created.' }
+          Write-Host "Created: $file"
+
+      - name: Upload x86 executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: XBOOST64-x86
+          path: publish-x86/XBOOST-64.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload x64 executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: XBOOST64-x64
+          path: publish-x64/XBOOST-64.exe
+          if-no-files-found: error
+          retention-days: 30
